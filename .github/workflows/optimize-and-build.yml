@@ -1,9 +1,6 @@
 name: Optimize WebP Assets and Build Android
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
