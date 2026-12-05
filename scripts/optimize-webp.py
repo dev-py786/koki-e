@@ -153,3 +153,5 @@ if __name__ == "__main__":
     main()
 
 # Version marker: workflow-triggered optimizer is ready to run on main.
+
+# Rerun marker: persist the verified 170-image optimization on the latest main revision.
