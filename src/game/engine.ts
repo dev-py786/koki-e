@@ -28,8 +28,7 @@ import {
   endingFrameIndexAt,
   endingFrameStart,
   endingFrameZoomProgress,
-  ENDING_FRAME_FADE,
-  ENDING_FRAME_HOLD,
+  ENDING_FRAME_INTERVAL,
 } from "./endingArt";
 
 /** Once the hero steps onto the Sun-Cog summit, flying robots become friendly & harmless. */
@@ -2719,9 +2718,6 @@ export class Game {
 
     // 1. Pedestal Socket anchored firmly on Summit Terrace + Stuck Key Blade sliding smoothly inside it
     const motion = this.computeEndingSunRailProgress();
-    const keyGlow = t >= 3.95 ? 0.96 : 0.65 + seat * 0.28;
-    this.drawGlow(ctx, this.glowAmber, screwX + 10 - seat * 8, baseDrawY + 115 * s, 90 + seat * 36, keyGlow);
-
     if (isImgOk(this.assets.sunSocket) && isImgOk(this.assets.sunKeyBlade)) {
       ctx.drawImage(this.assets.sunSocket, baseDrawX, baseDrawY, dw, dh);
 
@@ -2754,7 +2750,6 @@ export class Game {
     let scaleX = 1;
     let scaleY = 1;
     let rot = 0;
-    let glowA = 0.72;
     let frame = hFrames.idle[0];
     let shutoffIdx = -1;
 
@@ -2767,14 +2762,13 @@ export class Game {
       scaleX = u < 0.18 ? 1.12 : 0.92;
       scaleY = u < 0.18 ? 0.88 : 1.08;
     } else if (t < 4.25) {
-      const bounces: Array<{ s: number; h: number; e: number; arc: number; glow: number }> = [
-        { s: 0.55, h: 1.15, e: 1.45, arc: 42, glow: 0.66 },
-        { s: 1.45, h: 2.1, e: 2.38, arc: 44, glow: 0.48 },
-        { s: 2.38, h: 3.05, e: 3.3, arc: 46, glow: 0.3 },
-        { s: 3.3, h: 3.95, e: 4.25, arc: 54, glow: 0.14 },
+      const bounces: Array<{ s: number; h: number; e: number; arc: number }> = [
+        { s: 0.55, h: 1.15, e: 1.45, arc: 42 },
+        { s: 1.45, h: 2.1, e: 2.38, arc: 44 },
+        { s: 2.38, h: 3.05, e: 3.3, arc: 46 },
+        { s: 3.3, h: 3.95, e: 4.25, arc: 54 },
       ];
       const b = bounces.find((item) => t <= item.e) ?? bounces[bounces.length - 1];
-      glowA = b.glow;
       heroX = keyLandingX + (t > b.h ? 0 : Math.sin(t * 14) * 1.5);
       if (t <= b.h) {
         const u = (t - b.s) / (b.h - b.s);
@@ -2790,21 +2784,16 @@ export class Game {
         scaleX = 1 + 0.18 * sq;
         scaleY = 1 - 0.18 * sq;
         frame = hFrames.land;
-        if (b === bounces[3]) {
-          glowA = Math.max(0, 0.14 * (1 - u));
-        }
       }
     } else if (t < 4.85) {
       const u = (t - 4.25) / 0.6;
       heroX = keyLandingX + (3492 - keyLandingX) * u;
       footY = keyTopY + (deckY - keyTopY) * u - Math.sin(u * Math.PI) * 28;
       rot = -0.1 * u;
-      glowA = Math.max(0, 0.12 * (1 - u * 1.6));
       frame = hFrames.hurt[0] ?? hFrames.idle[0];
     } else {
       heroX = 3492;
       footY = deckY;
-      glowA = 0;
       const stT = t - 4.85;
       shutoffIdx = stT < 0.48 ? 0 : stT < 0.96 ? 1 : stT < 1.44 ? 2 : 3;
     }
@@ -2816,8 +2805,6 @@ export class Game {
         const aspect = sf.naturalWidth / sf.naturalHeight;
         const sh = 62;
         const sw = sh * aspect;
-        if (shutoffIdx === 0) {
-        }
         ctx.drawImage(sf, heroX - sw / 2, deckY + 2 - sh, sw, sh);
       } else if (isImgOk(this.assets.heroRest)) {
         const aspect = this.assets.heroRest.naturalWidth / this.assets.heroRest.naturalHeight;
@@ -2838,8 +2825,6 @@ export class Game {
         ctx.fill();
       }
     } else {
-      if (glowA > 0.04) {
-      }
       ctx.translate(heroX, footY);
       ctx.rotate(rot);
       ctx.scale(scaleX, scaleY);

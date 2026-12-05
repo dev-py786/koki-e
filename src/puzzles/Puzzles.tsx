@@ -67,7 +67,7 @@ function Gears({ n, done }: P & { n: number }) {
               onClick={(e) => {
                 if (e.detail === 0) click(i);
               }}
-              aria-label={\`چرخ \${i + 1}\`}
+              aria-label={`چرخ ${i + 1}`}
               aria-pressed={ok}
               className="relative flex flex-col items-center cursor-pointer group focus-visible:outline-amber-300 disabled:cursor-default"
             >
@@ -75,9 +75,9 @@ function Gears({ n, done }: P & { n: number }) {
                 <polygon points="2,1 18,1 10,13" fill={ok ? "#7fffa0" : "#ffb347"} />
               </svg>
               <div
-                className={\`relative \${size} group-active:scale-[0.985]\`}
+                className={`relative ${size} group-active:scale-[0.985]`}
                 style={{
-                  transform: \`rotate(\${ang}deg)\`,
+                  transform: `rotate(${ang}deg)`,
                   transition: "transform 300ms cubic-bezier(0.22, 1, 0.36, 1)",
                   filter: "drop-shadow(0 4px 9px rgba(0,0,0,0.55))",
                   willChange: "transform",
@@ -102,7 +102,7 @@ function Gears({ n, done }: P & { n: number }) {
       </div>
       <div className="flex items-center gap-2 text-xs sm:text-sm text-amber-200/85">
         {s.map((v, i) => (
-          <span key={i} className={\`px-2.5 py-0.5 rounded tabular-nums \${v === 0 ? "bg-emerald-500/20 text-emerald-200" : "bg-black/40"}\`}>
+          <span key={i} className={`px-2.5 py-0.5 rounded tabular-nums ${v === 0 ? "bg-emerald-500/20 text-emerald-200" : "bg-black/40"}`}>
             {fa(v)}
           </span>
         ))}
@@ -766,9 +766,9 @@ function Echo({ done }: P) {
   };
 
   return (
-    <div dir="ltr" className={\`flex flex-col items-center justify-center gap-3 w-full h-full \${bad ? "shake" : ""}\`}>
+    <div dir="ltr" className={`flex flex-col items-center justify-center gap-3 w-full h-full ${bad ? "shake" : ""}`}>
       <div dir="rtl" className="text-xs sm:text-base text-violet-200/85 font-bold tabular-nums">
-        {phase === "show" ? "گوش کن و ببین..." : \`تکرار کن: \${fa(idx)}/\${fa(seq.length)}\`} · دور {fa(seq.length - startLen + 1)}/{fa(maxLen - startLen + 1)}
+        {phase === "show" ? "گوش کن و ببین..." : `تکرار کن: ${fa(idx)}/${fa(seq.length)}`} · دور {fa(seq.length - startLen + 1)}/{fa(maxLen - startLen + 1)}
       </div>
       <div className="grid grid-cols-4 gap-2.5 sm:gap-5 w-[min(820px,calc((100dvh-148px)*4.2),96%)] max-w-full">
         {ECHO_SPRITES.map((p, i) => {
@@ -785,7 +785,7 @@ function Echo({ done }: P) {
               onClick={(e) => {
                 if (e.detail === 0) press(i);
               }}
-              aria-label={\`نشانه \${p.name}\`}
+              aria-label={`نشانه ${p.name}`}
               className="aspect-square rounded-2xl p-1 sm:p-2 cursor-pointer flex items-center justify-center disabled:cursor-default"
               style={{
                 transform: active ? "scale(1.045)" : "scale(1)",
@@ -912,7 +912,7 @@ function Pulse({ done }: P) {
       s.t += dt * s.speed;
       s.angle = Math.sin(s.t * 1.7) * 68;
       if (needleRef.current) {
-        needleRef.current.setAttribute("transform", \`rotate(\${s.angle.toFixed(2)} 150 167)\`);
+        needleRef.current.setAttribute("transform", `rotate(${s.angle.toFixed(2)} 150 167)`);
       }
       raf = requestAnimationFrame(f);
     };
@@ -974,7 +974,7 @@ function Pulse({ done }: P) {
     const p = (a: number) => [150 + Math.sin((a * Math.PI) / 180) * r, 167 - Math.cos((a * Math.PI) / 180) * r];
     const [x0, y0] = p(a0);
     const [x1, y1] = p(a1);
-    return \`M\${x0} \${y0} A\${r} \${r} 0 0 1 \${x1} \${y1}\`;
+    return `M${x0} ${y0} A${r} ${r} 0 0 1 ${x1} ${y1}`;
   };
 
   return (
@@ -994,7 +994,7 @@ function Pulse({ done }: P) {
           tap();
         }
       }}
-      className={\`w-full h-full flex flex-col items-center justify-center gap-2 cursor-pointer select-none outline-none \${flash === "bad" ? "shake" : ""}\`}
+      className={`w-full h-full flex flex-col items-center justify-center gap-2 cursor-pointer select-none outline-none ${flash === "bad" ? "shake" : ""}`}
     >
       <div className="relative w-[min(480px,calc((100dvh-185px)*1.42),82vw)] aspect-[3/2]">
         <img
@@ -1029,7 +1029,7 @@ function Pulse({ done }: P) {
           {[0, 1, 2].map((i) => (
             <span
               key={i}
-              className={\`w-4 h-4 rounded-full border-2 \${i < streak ? "bg-amber-300 border-amber-200" : "border-amber-200/40"}\`}
+              className={`w-4 h-4 rounded-full border-2 ${i < streak ? "bg-amber-300 border-amber-200" : "border-amber-200/40"}`}
             />
           ))}
         </div>

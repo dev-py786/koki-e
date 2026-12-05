@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { isMuted, setMusicEnabled, setMuted, sfx, unlockAudio } from "./game/audio";
 import { Game, type Hud } from "./game/engine";
 import { LEVELS, MEMORIES, TRUTH, type Obj, type PuzzleId } from "./game/levels";
@@ -965,7 +965,7 @@ export default function App() {
             if (alpha <= 0.01) return null;
             const age = endT - endingFrameStart(idx);
             const previous = idx > 0 && age < ENDING_FRAME_FADE ? idx - 1 : -1;
-            const captionStyle: React.CSSProperties = {
+            const captionStyle: CSSProperties = {
               color: "#f3e9d2",
               fontSize: "clamp(1.02rem, 1.65vw, 1.35rem)",
               fontWeight: 700,
