@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - main
-    paths:
-      - scripts/optimize-webp.py
-      - .github/workflows/optimize-and-build.yml
   workflow_dispatch:
 
 permissions:
