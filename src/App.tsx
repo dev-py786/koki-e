@@ -17,7 +17,7 @@ import {
   type GraphicsQuality,
 } from "./game/storage";
 import { PuzzleModal } from "./puzzles/Puzzles";
-import { ENDING_ART, ENDING_TOTAL, endingFrameAlpha, endingFrameIndexAt } from "./game/endingArt";
+import { ENDING_ART, ENDING_TOTAL, ENDING_FRAME_FADE, endingFrameAlpha, endingFrameIndexAt, endingFrameStart } from "./game/endingArt";
 
 type Screen = "menu" | "game" | "credits";
 type Ending = null | "cine" | "menu" | "watch" | "credits";
@@ -198,7 +198,7 @@ export default function App() {
       },
       endingTick: (t) => {
         if (st.current.ending !== "cine") return;
-        setEndT((prev) => (Math.abs(t - prev) >= 0.08 ? t : prev));
+        setEndT((prev) => (Math.abs(t - prev) >= 0.033 ? t : prev));
         if (t > ENDING_TOTAL) {
           setEnding("menu");
           const g2 = gameRef.current!;
@@ -957,30 +957,37 @@ export default function App() {
 
       {/* ---------- ENDING: consistent story captions for every cinematic frame ---------- */}
       {ending === "cine" && (
-        <div className="absolute inset-x-0 bottom-[6.5%] z-30 flex flex-col items-center gap-2 px-6 pointer-events-none">
+        <div className="absolute inset-x-0 bottom-[6.5%] z-30 flex flex-col items-center px-6 pointer-events-none">
           {(() => {
             const idx = endingFrameIndexAt(endT);
             if (idx < 0) return null;
             const alpha = endingFrameAlpha(idx, endT);
-            if (alpha <= 0.02) return null;
+            if (alpha <= 0.01) return null;
+            const age = endT - endingFrameStart(idx);
+            const previous = idx > 0 && age < ENDING_FRAME_FADE ? idx - 1 : -1;
+            const captionStyle: React.CSSProperties = {
+              color: "#f3e9d2",
+              fontSize: "clamp(1.02rem, 1.65vw, 1.35rem)",
+              fontWeight: 700,
+              lineHeight: 1.75,
+              letterSpacing: "normal",
+              textAlign: "center",
+              textShadow: "0 2px 9px rgba(0, 0, 0, 0.98)",
+              transition: "opacity 80ms linear",
+              gridColumn: "1",
+              gridRow: "1",
+            };
             return (
-              <p
-                key={idx}
-                style={{
-                  opacity: alpha,
-                  transition: "opacity 150ms linear",
-                  color: "#f3e9d2",
-                  fontSize: "clamp(0.82rem, 1.25vw, 1.05rem)",
-                  fontWeight: 600,
-                  lineHeight: 1.8,
-                  letterSpacing: "normal",
-                  textAlign: "center",
-                  textShadow: "0 2px 8px rgba(0, 0, 0, 0.95)",
-                }}
-                className="w-fit max-w-2xl rounded-2xl bg-black/55 px-5 py-2.5"
-              >
-                {ENDING_ART[idx].caption}
-              </p>
+              <div className="grid w-full max-w-4xl">
+                {previous >= 0 && (
+                  <p key={previous} style={{ ...captionStyle, opacity: 1 - alpha }} className="w-fit justify-self-center rounded-2xl bg-black/58 px-6 py-3 sm:px-8 sm:py-4">
+                    {ENDING_ART[previous].caption}
+                  </p>
+                )}
+                <p key={idx} style={{ ...captionStyle, opacity: alpha }} className="w-fit justify-self-center rounded-2xl bg-black/58 px-6 py-3 sm:px-8 sm:py-4">
+                  {ENDING_ART[idx].caption}
+                </p>
+              </div>
             );
           })()}
         </div>

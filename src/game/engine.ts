@@ -26,7 +26,10 @@ import {
   ENDING_FADE_START,
   endingFrameAlpha,
   endingFrameIndexAt,
+  endingFrameStart,
   endingFrameZoomProgress,
+  ENDING_FRAME_FADE,
+  ENDING_FRAME_HOLD,
 } from "./endingArt";
 
 /** Once the hero steps onto the Sun-Cog summit, flying robots become friendly & harmless. */
@@ -221,6 +224,7 @@ export class Game {
   private scrimDark: CanvasGradient | null = null;
   private scrimWarm: CanvasGradient | null = null;
   private scrimH = 0;
+  private scrimChapter = -1;
   private assets: GameAssets;
   private brassPattern: CanvasPattern | null = null;
   private stonePattern: CanvasPattern | null = null;
@@ -1511,7 +1515,8 @@ export class Game {
 
     // 1. Sky gradient & painted backdrop (deeper, moodier sky so the hero & brass pop brighter)
     const dawnMix = this.mode === "ending" ? Math.min(1, this.endingT / 8) : 0;
-    const skyDim = this.mode === "play" ? 0.7 : 1;
+    const chapterSkyDim = [0.70, 0.76, 0.84, 0.91, 0.96, 1][this.chIdx] ?? 1;
+    const skyDim = this.mode === "play" ? chapterSkyDim : 1;
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     if (dawnMix > 0) {
       grad.addColorStop(0, this.lerpHex("#140b18", "#3b4275", dawnMix));
@@ -1616,8 +1621,7 @@ export class Game {
 
       // 6. Spring pads
       for (const sp of this.level.springs) {
-        this.drawGlow(ctx, this.glowAmber, sp.x + sp.w / 2, sp.y, 34, 0.45);
-        if (isImgOk(this.assets.springPad)) {
+          if (isImgOk(this.assets.springPad)) {
           const aspect = this.assets.springPad.naturalWidth / this.assets.springPad.naturalHeight;
           const dh = 34;
           const dw = dh * aspect;
@@ -1642,9 +1646,10 @@ export class Game {
         this.renderHazards(ctx);
       }
 
-      // 8b. Soft environment dim: platforms & props sit slightly deeper so the protagonist reads brighter
+      // 8b. Keep the world slightly deeper than the hero without adding a halo behind the character.
       if (this.mode === "play") {
-        ctx.fillStyle = "rgba(6, 8, 18, 0.16)";
+        const chapterDim = [0.19, 0.15, 0.10, 0.06, 0.03, 0.01][this.chIdx] ?? 0.01;
+        ctx.fillStyle = `rgba(6, 8, 18, ${chapterDim})`;
         ctx.fillRect(this.cam.x - 2, this.cam.y - 2, w + 4, h + 4);
       }
 
@@ -1777,17 +1782,28 @@ export class Game {
     }
 
     // Cached atmospheric contrast scrim so playable platforms, traps & protagonist pop cleanly
-    if (!this.scrimDark || !this.scrimWarm || this.scrimH !== h) {
+    if (!this.scrimDark || !this.scrimWarm || this.scrimH !== h || this.scrimChapter !== this.chIdx) {
       this.scrimH = h;
+      this.scrimChapter = this.chIdx;
       const warm = ctx.createLinearGradient(0, 0, 0, h);
       warm.addColorStop(0, "rgba(18, 12, 24, 0.14)");
       warm.addColorStop(1, "rgba(28, 16, 12, 0.24)");
       this.scrimWarm = warm;
 
+      // Chapters 1–2 stay moodier; the scene gradually returns to its natural brightness from Chapter 3.
+      const levels = [
+        { top: 0.30, middle: 0.40, bottom: 0.52 },
+        { top: 0.25, middle: 0.34, bottom: 0.46 },
+        { top: 0.18, middle: 0.26, bottom: 0.37 },
+        { top: 0.12, middle: 0.20, bottom: 0.29 },
+        { top: 0.09, middle: 0.15, bottom: 0.23 },
+        { top: 0.07, middle: 0.12, bottom: 0.19 },
+      ];
+      const level = levels[this.chIdx] ?? levels[levels.length - 1];
       const dark = ctx.createLinearGradient(0, 0, 0, h);
-      dark.addColorStop(0, "rgba(6, 9, 19, 0.36)");
-      dark.addColorStop(0.55, "rgba(8, 11, 22, 0.46)");
-      dark.addColorStop(1, "rgba(5, 7, 15, 0.66)");
+      dark.addColorStop(0, `rgba(6, 9, 19, ${level.top})`);
+      dark.addColorStop(0.55, `rgba(8, 11, 22, ${level.middle})`);
+      dark.addColorStop(1, `rgba(5, 7, 15, ${level.bottom})`);
       this.scrimDark = dark;
     }
     ctx.fillStyle = dawnMix > 0.3 ? this.scrimWarm : this.scrimDark;
@@ -2058,7 +2074,6 @@ export class Game {
     const bob = Math.sin(this.elapsed * 3.5 + o.x * 0.02) * 4;
 
     if (o.kind === "barrel") {
-      this.drawGlow(ctx, this.glowAmber, cx, cy, 74, 0.78);
       if (isImgOk(this.assets.barrel)) {
         const aspect = this.assets.barrel.naturalWidth / this.assets.barrel.naturalHeight;
         const dh = 74;
@@ -2076,7 +2091,6 @@ export class Game {
       }
     } else if (o.kind === "save") {
       if (o.activated) {
-        this.drawGlow(ctx, this.glowMint, cx, cy, 82, 0.8);
       }
       if (isImgOk(this.assets.savePedestal)) {
         const aspect = this.assets.savePedestal.naturalWidth / this.assets.savePedestal.naturalHeight;
@@ -2098,7 +2112,6 @@ export class Game {
         ctx.restore();
       }
     } else if (o.kind === "oil") {
-      this.drawGlow(ctx, this.glowAmber, cx, cy + bob, 32, 0.55);
       if (isImgOk(this.assets.oilDrop)) {
         const aspect = this.assets.oilDrop.naturalWidth / this.assets.oilDrop.naturalHeight;
         const dh = 36;
@@ -2116,7 +2129,6 @@ export class Game {
         ctx.restore();
       }
     } else if (o.kind === "dryGear") {
-      if (o.solved) this.drawGlow(ctx, this.glowAmber, cx, cy, 46, 0.72);
       const gearImg = o.solved && isImgOk(this.assets.oiledGear) ? this.assets.oiledGear : this.assets.dryGear;
       if (isImgOk(gearImg)) {
         const aspect = gearImg.naturalWidth / gearImg.naturalHeight;
@@ -2136,13 +2148,15 @@ export class Game {
       }
     } else if (o.kind === "puzzle") {
       const done = !!o.solved;
-      this.drawGlow(ctx, done ? this.glowMint : this.glowAmber, cx, cy, 68, done ? 0.85 : 0.65);
       const sprite = done ? this.assets.consoleActive : this.assets.consoleDormant;
       if (isImgOk(sprite)) {
         const aspect = sprite.naturalWidth / sprite.naturalHeight;
         const dh = 76;
         const dw = dh * aspect;
+        ctx.save();
+        ctx.filter = this.chIdx < 2 ? "brightness(1.22) saturate(1.08)" : "brightness(1.08) saturate(1.04)";
         ctx.drawImage(sprite, cx - dw / 2, by - dh + 2, dw, dh);
+        ctx.restore();
       } else {
         const pat = this.getBrassPattern(ctx);
         ctx.fillStyle = pat ?? "#221b2b";
@@ -2156,7 +2170,6 @@ export class Game {
     } else if (o.kind === "memory") {
       ctx.save();
       ctx.translate(cx, cy + bob);
-      this.drawGlow(ctx, this.glowViolet, 0, 0, 52, 0.92);
       ctx.rotate(Math.sin(this.elapsed * 2) * 0.14);
       if (isImgOk(this.assets.memoryShard)) {
         const aspect = this.assets.memoryShard.naturalWidth / this.assets.memoryShard.naturalHeight;
@@ -2177,7 +2190,6 @@ export class Game {
     } else if (o.kind === "seal") {
       ctx.save();
       ctx.translate(cx, cy + bob * 0.5);
-      this.drawGlow(ctx, o.solved ? this.glowMint : this.glowViolet, 0, 0, 48, 0.82);
       if (isImgOk(this.assets.truthSeal)) {
         ctx.rotate(Math.sin(this.elapsed * 1.3) * 0.08);
         ctx.drawImage(this.assets.truthSeal, -24, -24, 48, 48);
@@ -2203,7 +2215,6 @@ export class Game {
       const breath = awake && !isMoving ? Math.sin(this.elapsed * 2.2 + o.x * 0.02) * 0.015 : 0;
       const drawX = rt ? rt.x : cx;
       if (awake) {
-        this.drawGlow(ctx, this.glowAmber, drawX, by - 30 - strideLift, 44, 0.6);
       }
       ctx.save();
       ctx.translate(drawX, by - strideLift + 2);
@@ -2228,7 +2239,6 @@ export class Game {
       const nextTheme = LEVELS[Math.min(LEVELS.length - 1, this.chIdx + 1)]().theme;
       const chapterGate = this.assets.gateChapters[this.chIdx];
       if (open) {
-        this.drawGlow(ctx, this.glowAmber, cx, cy, 80, 0.52);
       }
       const gateImg = open && isImgOk(chapterGate)
         ? chapterGate
@@ -2258,7 +2268,6 @@ export class Game {
       const dh = 512 * s;
       const dx = screwX - 191 * s;
       const dy = deckY - 508 * s;
-      this.drawGlow(ctx, this.glowAmber, screwX + 14, deckY - 90, 96, 0.85 + Math.sin(this.elapsed * 3) * 0.08);
       if (isImgOk(this.assets.sunKeyStuck)) {
         ctx.drawImage(this.assets.sunKeyStuck, dx, dy, dw, dh);
       } else if (isImgOk(this.assets.sunKey)) {
@@ -2458,11 +2467,7 @@ export class Game {
       ctx.ellipse(cx, by + 1, 16, 4.5, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    if (this.warmOilTimer > 0) {
-      this.drawGlow(ctx, this.glowAmber, cx, by - 26, 62, 0.65);
-    } else {
-      this.drawGlow(ctx, this.glowAmber, cx, by - 24, 58, p.energy < 25 ? 0.35 : 0.52);
-    }
+    // The character sprite carries its own warm chest detail; do not add a blurred halo behind it.
 
     // Select 17-frame state sprite
     const hFrames = this.assets.hero;
@@ -2639,8 +2644,6 @@ export class Game {
 
   private drawSunRailSystem(ctx: CanvasRenderingContext2D): void {
     const railY = 82;
-    const deckY = 255;
-    const screwX = 3560;
     const railStartX = 2960;
     const railEndX = 3900;
 
@@ -2649,15 +2652,6 @@ export class Game {
     const brassPat = this.getBrassPattern(ctx);
 
     ctx.save();
-    // 1. Painted Brass Support Pillars supporting the overhead Sun Rail
-    for (const sx of [3235, 3560, 3860]) {
-      ctx.fillStyle = brassPat ?? "#3a2515";
-      ctx.fillRect(sx - 10, railY + 10, 20, deckY - railY - 10);
-      ctx.strokeStyle = "#d9a441";
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(sx - 10, railY + 10, 20, deckY - railY - 10);
-    }
-
     // Left end-stop filigree medallion
     this.drawPaintedGearSprite(ctx, railStartX + 4, railY, 34, motion.screwSpin * 0.15);
 
@@ -2675,75 +2669,6 @@ export class Game {
       ctx.fillStyle = "#b4e7ff";
       ctx.fillRect(railStartX, railY - 13, railEndX - railStartX, 4);
       ctx.globalAlpha = 1;
-    }
-
-    // 2. Giant Mechanical Screw directly underneath the Sun Rail (x = 3560)
-    const screwTopY = railY + 12;
-    const screwBotY = deckY;
-    const screwW = 40;
-    const screwH = screwBotY - screwTopY;
-
-    // Upper bevel-gear housing anchored beneath the Sun Rail
-    if (isImgOk(this.assets.tileBrass)) {
-      this.drawHorizTiled(ctx, this.assets.tileBrass, screwX - 50, railY - 2, 100, 26);
-    } else {
-      ctx.fillStyle = brassPat ?? "#382414";
-      ctx.beginPath();
-      ctx.roundRect(screwX - 50, railY - 2, 100, 26, 6);
-      ctx.fill();
-    }
-    ctx.strokeStyle = "#e6b45a";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(screwX - 50, railY - 2, 100, 26);
-
-    // Giant bronze threaded screw column using painted brass texture + spiral grooves
-    ctx.fillStyle = brassPat ?? "#5e3c1b";
-    ctx.fillRect(screwX - screwW / 2, screwTopY, screwW, screwH);
-    ctx.strokeStyle = "#c98f3a";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(screwX - screwW / 2, screwTopY, screwW, screwH);
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(screwX - screwW / 2 - 4, screwTopY + 14, screwW + 8, screwH - 22);
-    ctx.clip();
-    const threadOffset = ((motion.screwSpin * 11) % 18 + 18) % 18;
-    for (let ty = screwTopY - 20 + threadOffset; ty < screwBotY + 20; ty += 18) {
-      ctx.strokeStyle = "rgba(18, 10, 6, 0.85)";
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(screwX - screwW / 2 - 4, ty);
-      ctx.lineTo(screwX + screwW / 2 + 4, ty + 11);
-      ctx.stroke();
-      ctx.strokeStyle = "rgba(255, 224, 155, 0.72)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(screwX - screwW / 2 - 4, ty + 3);
-      ctx.lineTo(screwX + screwW / 2 + 4, ty + 14);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // Ornate central keyhole pedestal fallback only when sprite pedestal isn't drawn in ending/play
-    if (!isImgOk(this.assets.sunSocket) && !isImgOk(this.assets.sunKeyStuck)) {
-      this.drawPaintedGearSprite(ctx, screwX - 42, screwBotY - 30, 44, motion.screwSpin * 0.65);
-      this.drawPaintedGearSprite(ctx, screwX + 42, screwBotY - 30, 44, -motion.screwSpin * 0.65);
-      ctx.fillStyle = brassPat ?? "#2c1c10";
-      ctx.beginPath();
-      ctx.roundRect(screwX - 36, screwBotY - 54, 72, 54, [16, 16, 2, 2]);
-      ctx.fill();
-      ctx.strokeStyle = "#e6b45a";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      if (isImgOk(this.assets.astrolabeCrest)) {
-        ctx.save();
-        ctx.translate(screwX, screwBotY - 30);
-        ctx.rotate(motion.screwSpin * 0.35);
-        ctx.globalAlpha = 0.55;
-        ctx.drawImage(this.assets.astrolabeCrest, -22, -22, 44, 44);
-        ctx.restore();
-      }
     }
 
     // 3. Painted Brass Sun Carriage & Twin Gear Rollers riding atop the Sun Rail
@@ -2892,7 +2817,6 @@ export class Game {
         const sh = 62;
         const sw = sh * aspect;
         if (shutoffIdx === 0) {
-          this.drawGlow(ctx, this.glowAmber, heroX + 6, deckY - 22, 34, 0.25);
         }
         ctx.drawImage(sf, heroX - sw / 2, deckY + 2 - sh, sw, sh);
       } else if (isImgOk(this.assets.heroRest)) {
@@ -2915,7 +2839,6 @@ export class Game {
       }
     } else {
       if (glowA > 0.04) {
-        this.drawGlow(ctx, this.glowAmber, heroX, footY - 26, 56, glowA);
       }
       ctx.translate(heroX, footY);
       ctx.rotate(rot);
@@ -2939,31 +2862,41 @@ export class Game {
     const idx = endingFrameIndexAt(t);
 
     ctx.save();
-    // Pure black stage between frames (requested hard black transitions)
+    // Black is only the backing layer; the previous painting stays beneath each incoming crossfade.
     ctx.fillStyle = "#04050c";
     ctx.fillRect(0, 0, w, h);
 
-    if (idx >= 0 && idx < this.assets.endingFrames.length) {
-      const img = this.assets.endingFrames[idx];
-      const alpha = endingFrameAlpha(idx, t);
-      if (isImgOk(img) && alpha > 0.01) {
-        // Gentle Ken-Burns: slow eased zoom + alternating drift so every frame breathes
-        const zoomU = endingFrameZoomProgress(idx, t);
-        const zoom = 1.045 + 0.075 * zoomU;
-        const panDir = idx % 2 === 0 ? -1 : 1;
-        const panX = panDir * (0.5 - zoomU) * w * 0.03;
-        ctx.globalAlpha = alpha;
-        this.drawCoverImage(ctx, img, w, h, panX, zoom);
+    const drawFrame = (frameIndex: number, alpha: number) => {
+      const img = this.assets.endingFrames[frameIndex];
+      if (!isImgOk(img) || alpha <= 0.01) return;
+      const zoomU = endingFrameZoomProgress(frameIndex, t);
+      const zoom = 1.045 + 0.075 * zoomU;
+      const panDir = frameIndex % 2 === 0 ? -1 : 1;
+      const panX = panDir * (0.5 - zoomU) * w * 0.03;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      this.drawCoverImage(ctx, img, w, h, panX, zoom);
+      ctx.restore();
+    };
 
-        // Soft cinematic vignette hugging the story text below
-        ctx.globalAlpha = alpha * 0.55;
-        const vig = ctx.createRadialGradient(w / 2, h / 2, h * 0.32, w / 2, h / 2, Math.max(w, h) * 0.72);
-        vig.addColorStop(0, "rgba(4, 5, 12, 0)");
-        vig.addColorStop(1, "rgba(4, 5, 12, 0.6)");
-        ctx.fillStyle = vig;
-        ctx.fillRect(0, 0, w, h);
-        ctx.globalAlpha = 1;
+    if (idx >= 0 && idx < this.assets.endingFrames.length) {
+      const age = t - endingFrameStart(idx);
+      const isLast = idx === this.assets.endingFrames.length - 1;
+      if (idx === 0 || (isLast && age >= ENDING_FRAME_INTERVAL)) {
+        drawFrame(idx, endingFrameAlpha(idx, t));
+      } else {
+        drawFrame(idx - 1, 1);
+        drawFrame(idx, endingFrameAlpha(idx, t));
       }
+
+      // One vignette over the complete crossfade keeps the image composition steady.
+      ctx.globalAlpha = 0.55;
+      const vig = ctx.createRadialGradient(w / 2, h / 2, h * 0.32, w / 2, h / 2, Math.max(w, h) * 0.72);
+      vig.addColorStop(0, "rgba(4, 5, 12, 0)");
+      vig.addColorStop(1, "rgba(4, 5, 12, 0.6)");
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalAlpha = 1;
     }
     ctx.restore();
   }

@@ -19,16 +19,27 @@ function Gears({ n, done }: P & { n: number }) {
   });
   const [turns, setTurns] = useState<number[]>(() => [...s]);
   const [win, setWin] = useState(false);
+  const boardRef = useRef(s);
+  const turnsRef = useRef(turns);
+  const wonRef = useRef(false);
 
   const click = (i: number) => {
-    if (win) return;
-    const ns = applyGearsMove(s, i, 1, mod);
-    setS(ns);
-    setTurns((t) => t.map((v, j) => (Math.abs(j - i) <= 1 ? v + 1 : v)));
+    if (wonRef.current) return;
+
+    // Keep the logical board in a ref so quick taps never reuse stale React state.
+    const nextBoard = applyGearsMove(boardRef.current, i, 1, mod);
+    boardRef.current = nextBoard;
+    setS(nextBoard);
+
+    const nextTurns = turnsRef.current.map((v, j) => (Math.abs(j - i) <= 1 ? v + 1 : v));
+    turnsRef.current = nextTurns;
+    setTurns(nextTurns);
+
     sfx.gear();
-    if (ns.every((v) => v === 0)) {
+    if (nextBoard.every((v) => v === 0)) {
+      wonRef.current = true;
       setWin(true);
-      setTimeout(done, 420);
+      window.setTimeout(done, 500);
     }
   };
 
@@ -48,6 +59,7 @@ function Gears({ n, done }: P & { n: number }) {
             <button
               key={i}
               type="button"
+              disabled={win}
               onPointerDown={(e) => {
                 e.preventDefault();
                 click(i);
@@ -55,19 +67,20 @@ function Gears({ n, done }: P & { n: number }) {
               onClick={(e) => {
                 if (e.detail === 0) click(i);
               }}
-              aria-label={`چرخ ${i + 1}`}
-              className="relative flex flex-col items-center cursor-pointer group focus-visible:outline-amber-300"
+              aria-label={\`چرخ \${i + 1}\`}
+              aria-pressed={ok}
+              className="relative flex flex-col items-center cursor-pointer group focus-visible:outline-amber-300 disabled:cursor-default"
             >
-              <svg viewBox="0 0 20 14" className="w-4 h-3 -mb-0.5 drop-shadow" aria-hidden="true">
+              <svg viewBox="0 0 20 14" className="w-4 h-3 -mb-0.5" aria-hidden="true">
                 <polygon points="2,1 18,1 10,13" fill={ok ? "#7fffa0" : "#ffb347"} />
               </svg>
               <div
-                className={`relative ${size} transition-transform duration-150 ease-out group-active:scale-95`}
+                className={\`relative \${size} group-active:scale-[0.985]\`}
                 style={{
-                  transform: `rotate(${ang}deg)`,
-                  filter: ok
-                    ? "drop-shadow(0 0 12px rgba(127,255,160,0.65))"
-                    : "drop-shadow(0 4px 10px rgba(0,0,0,0.7))",
+                  transform: \`rotate(\${ang}deg)\`,
+                  transition: "transform 300ms cubic-bezier(0.22, 1, 0.36, 1)",
+                  filter: "drop-shadow(0 4px 9px rgba(0,0,0,0.55))",
+                  willChange: "transform",
                 }}
               >
                 <img
@@ -89,7 +102,7 @@ function Gears({ n, done }: P & { n: number }) {
       </div>
       <div className="flex items-center gap-2 text-xs sm:text-sm text-amber-200/85">
         {s.map((v, i) => (
-          <span key={i} className={`px-2.5 py-0.5 rounded tabular-nums ${v === 0 ? "bg-emerald-500/20 text-emerald-200" : "bg-black/40"}`}>
+          <span key={i} className={\`px-2.5 py-0.5 rounded tabular-nums \${v === 0 ? "bg-emerald-500/20 text-emerald-200" : "bg-black/40"}\`}>
             {fa(v)}
           </span>
         ))}
@@ -671,58 +684,91 @@ function Echo({ done }: P) {
   const [bad, setBad] = useState(false);
   const [win, setWin] = useState(false);
 
+  const phaseRef = useRef<"show" | "input">("show");
+  const inputIndexRef = useRef(0);
+  const winRef = useRef(false);
+  const litTimerRef = useRef<number | null>(null);
+  const retryTimerRef = useRef<number | null>(null);
+
   useEffect(() => {
-    if (phase !== "show") return;
+    if (phase !== "show" || win) return;
     let i = 0;
     const timers: number[] = [];
+
     const run = () => {
       if (i >= seq.length) {
-        setPhase("input");
+        setLit(-1);
+        inputIndexRef.current = 0;
         setIdx(0);
+        phaseRef.current = "input";
+        setPhase("input");
         return;
       }
+
       const v = seq[i];
       setLit(v);
       sfx.note(v);
-      timers.push(window.setTimeout(() => setLit(-1), 350));
-      i++;
-      timers.push(window.setTimeout(run, 560));
+      timers.push(window.setTimeout(() => setLit((current) => (current === v ? -1 : current)), 430));
+      i += 1;
+      timers.push(window.setTimeout(run, 780));
     };
-    timers.push(window.setTimeout(run, 650));
-    return () => timers.forEach(clearTimeout);
-  }, [phase, seq]);
+
+    timers.push(window.setTimeout(run, 520));
+    return () => timers.forEach(window.clearTimeout);
+  }, [phase, seq, win]);
+
+  useEffect(() => () => {
+    if (litTimerRef.current !== null) window.clearTimeout(litTimerRef.current);
+    if (retryTimerRef.current !== null) window.clearTimeout(retryTimerRef.current);
+  }, []);
 
   const press = (v: number) => {
-    if (phase !== "input" || win) return;
+    if (phaseRef.current !== "input" || winRef.current) return;
+
     setLit(v);
+    if (litTimerRef.current !== null) window.clearTimeout(litTimerRef.current);
+    litTimerRef.current = window.setTimeout(() => setLit((current) => (current === v ? -1 : current)), 240);
     sfx.note(v);
-    setTimeout(() => setLit(-1), 180);
-    if (seq[idx] !== v) {
+
+    const currentIndex = inputIndexRef.current;
+    if (seq[currentIndex] !== v) {
+      phaseRef.current = "show";
       sfx.fail();
       setBad(true);
-      setTimeout(() => {
+      if (retryTimerRef.current !== null) window.clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = window.setTimeout(() => {
         setBad(false);
+        inputIndexRef.current = 0;
+        setIdx(0);
         setPhase("show");
-      }, 600);
+      }, 650);
       return;
     }
-    if (idx + 1 === seq.length) {
+
+    const nextIndex = currentIndex + 1;
+    inputIndexRef.current = nextIndex;
+    setIdx(nextIndex);
+
+    if (nextIndex === seq.length) {
+      phaseRef.current = "show";
       if (seq.length >= maxLen) {
+        winRef.current = true;
         setWin(true);
-        setTimeout(done, 520);
+        window.setTimeout(done, 520);
       } else {
-        setTimeout(() => {
-          setSeq((s) => [...s, rand(4)]);
+        if (retryTimerRef.current !== null) window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = window.setTimeout(() => {
+          setSeq((current) => [...current, rand(4)]);
           setPhase("show");
-        }, 520);
+        }, 560);
       }
-    } else setIdx(idx + 1);
+    }
   };
 
   return (
-    <div dir="ltr" className={`flex flex-col items-center justify-center gap-3 w-full h-full ${bad ? "shake" : ""}`}>
+    <div dir="ltr" className={\`flex flex-col items-center justify-center gap-3 w-full h-full \${bad ? "shake" : ""}\`}>
       <div dir="rtl" className="text-xs sm:text-base text-violet-200/85 font-bold tabular-nums">
-        {phase === "show" ? "گوش کن و ببین..." : `تکرار کن: ${fa(idx)}/${fa(seq.length)}`} · دور {fa(seq.length - startLen + 1)}/{fa(maxLen - startLen + 1)}
+        {phase === "show" ? "گوش کن و ببین..." : \`تکرار کن: \${fa(idx)}/\${fa(seq.length)}\`} · دور {fa(seq.length - startLen + 1)}/{fa(maxLen - startLen + 1)}
       </div>
       <div className="grid grid-cols-4 gap-2.5 sm:gap-5 w-[min(820px,calc((100dvh-148px)*4.2),96%)] max-w-full">
         {ECHO_SPRITES.map((p, i) => {
@@ -731,6 +777,7 @@ function Echo({ done }: P) {
             <button
               key={i}
               type="button"
+              disabled={phase !== "input" || win}
               onPointerDown={(e) => {
                 e.preventDefault();
                 press(i);
@@ -738,11 +785,13 @@ function Echo({ done }: P) {
               onClick={(e) => {
                 if (e.detail === 0) press(i);
               }}
-              aria-label={`نشانه ${p.name}`}
-              className="aspect-square rounded-2xl p-1 sm:p-2 transition-all duration-100 active:scale-95 cursor-pointer flex items-center justify-center"
+              aria-label={\`نشانه \${p.name}\`}
+              className="aspect-square rounded-2xl p-1 sm:p-2 cursor-pointer flex items-center justify-center disabled:cursor-default"
               style={{
-                transform: active ? "scale(1.06)" : "scale(1)",
-                filter: active ? `brightness(1.35) drop-shadow(0 0 18px ${p.glow})` : "brightness(0.76)",
+                transform: active ? "scale(1.045)" : "scale(1)",
+                filter: active ? "brightness(1.18) saturate(1.08)" : "brightness(0.88)",
+                transition: "transform 220ms cubic-bezier(0.22, 1, 0.36, 1), filter 200ms ease-out",
+                willChange: "transform, filter",
               }}
             >
               <img src={p.src} alt="" aria-hidden="true" className="w-full h-full object-contain pointer-events-none" />
@@ -831,16 +880,19 @@ function Order({ done }: P) {
 /* ---------------- Pulse (Zero React RAF setState lag + full-surface tap) ---------------- */
 function Pulse({ done }: P) {
   const [initCfg] = useState(() => ({
-    speed: 1.45 + Math.random() * 0.4,
-    zone: { c: -45 + Math.random() * 90, w: 32 + rand(7) },
+    speed: 1.12 + Math.random() * 0.16,
+    zone: { c: -40 + Math.random() * 80, w: 44 + rand(8) },
   }));
   const [streak, setStreak] = useState(0);
   const [zone, setZone] = useState(initCfg.zone);
   const [flash, setFlash] = useState<"" | "ok" | "bad">("");
   const needleRef = useRef<SVGGElement>(null);
+  const flashTimerRef = useRef<number | null>(null);
   const st = useRef({
     t: Math.random() * 2,
+    baseSpeed: initCfg.speed,
     speed: initCfg.speed,
+    targetSpeed: initCfg.speed,
     angle: 0,
     streak: 0,
     zone: initCfg.zone,
@@ -852,11 +904,15 @@ function Pulse({ done }: P) {
     let last = performance.now();
     const f = (now: number) => {
       const s = st.current;
-      s.t += ((now - last) / 1000) * s.speed;
+      // Clamp long frames after mobile scheduling pauses to avoid visible needle jumps.
+      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
-      s.angle = Math.sin(s.t * 2) * 70;
+      const easing = 1 - Math.exp(-dt * 2.8);
+      s.speed += (s.targetSpeed - s.speed) * easing;
+      s.t += dt * s.speed;
+      s.angle = Math.sin(s.t * 1.7) * 68;
       if (needleRef.current) {
-        needleRef.current.setAttribute("transform", `rotate(${s.angle.toFixed(2)} 150 167)`);
+        needleRef.current.setAttribute("transform", \`rotate(\${s.angle.toFixed(2)} 150 167)\`);
       }
       raf = requestAnimationFrame(f);
     };
@@ -864,49 +920,61 @@ function Pulse({ done }: P) {
     return () => cancelAnimationFrame(raf);
   }, []);
 
+  useEffect(() => () => {
+    if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
+  }, []);
+
   const tap = () => {
     const s = st.current;
     if (s.win) return;
-    if (Math.abs(s.angle - s.zone.c) <= s.zone.w / 2) {
-      s.streak++;
+
+    if (Math.abs(s.angle - s.zone.c) <= s.zone.w / 2 + 2) {
+      s.streak += 1;
       sfx.beat();
       setFlash("ok");
       if (s.streak >= 3) {
         s.win = true;
         setStreak(3);
-        setTimeout(done, 450);
+        window.setTimeout(done, 480);
         return;
       }
-      s.speed += 0.28;
-      s.zone = { c: -54 + Math.random() * 108, w: Math.max(22, s.zone.w - 4) };
+      s.targetSpeed = s.baseSpeed + s.streak * 0.12;
+      s.zone = {
+        c: -44 + Math.random() * 88,
+        w: Math.max(36, s.zone.w - 2),
+      };
     } else {
       s.streak = 0;
       sfx.fail();
       setFlash("bad");
-      s.speed = initCfg.speed;
-      s.zone = { c: -50 + Math.random() * 100, w: 34 };
+      s.targetSpeed = s.baseSpeed;
+      s.zone = { c: -42 + Math.random() * 84, w: 44 };
     }
+
     setStreak(s.streak);
     setZone(s.zone);
-    setTimeout(() => setFlash(""), 240);
+    if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = window.setTimeout(() => setFlash(""), 260);
   };
 
+  const tapRef = useRef(tap);
+  tapRef.current = tap;
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.code === "Space" || e.code === "Enter" || e.code === "KeyE") {
         e.preventDefault();
-        tap();
+        tapRef.current();
       }
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  });
+  }, []);
 
   const arc = (a0: number, a1: number, r: number) => {
     const p = (a: number) => [150 + Math.sin((a * Math.PI) / 180) * r, 167 - Math.cos((a * Math.PI) / 180) * r];
     const [x0, y0] = p(a0);
     const [x1, y1] = p(a1);
-    return `M${x0} ${y0} A${r} ${r} 0 0 1 ${x1} ${y1}`;
+    return \`M\${x0} \${y0} A\${r} \${r} 0 0 1 \${x1} \${y1}\`;
   };
 
   return (
@@ -920,14 +988,13 @@ function Pulse({ done }: P) {
         tap();
       }}
       onKeyDown={(e) => {
-        if (e.code === "Space" || e.code === "Enter") {
+        if (e.code === "Space" || e.code === "Enter" || e.code === "KeyE") {
           e.preventDefault();
+          e.stopPropagation();
           tap();
         }
       }}
-      className={`w-full h-full flex flex-col items-center justify-center gap-2 cursor-pointer select-none outline-none ${
-        flash === "bad" ? "shake" : ""
-      }`}
+      className={\`w-full h-full flex flex-col items-center justify-center gap-2 cursor-pointer select-none outline-none \${flash === "bad" ? "shake" : ""}\`}
     >
       <div className="relative w-[min(480px,calc((100dvh-185px)*1.42),82vw)] aspect-[3/2]">
         <img
@@ -942,7 +1009,7 @@ function Pulse({ done }: P) {
           <path
             d={arc(zone.c - zone.w / 2, zone.c + zone.w / 2, 111)}
             stroke={flash === "ok" ? "#ffe99e" : "#ffb347"}
-            strokeWidth={24}
+            strokeWidth={22}
             strokeLinecap="butt"
             fill="none"
           />
@@ -962,9 +1029,7 @@ function Pulse({ done }: P) {
           {[0, 1, 2].map((i) => (
             <span
               key={i}
-              className={`w-4 h-4 rounded-full border-2 ${
-                i < streak ? "bg-amber-300 border-amber-200 shadow-[0_0_8px_#ffd27a]" : "border-amber-200/40"
-              }`}
+              className={\`w-4 h-4 rounded-full border-2 \${i < streak ? "bg-amber-300 border-amber-200" : "border-amber-200/40"}\`}
             />
           ))}
         </div>
