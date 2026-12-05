@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: write
-  workflows: write
 
 concurrency:
   group: one-time-webp-import
@@ -37,6 +36,7 @@ jobs:
             --exclude='.git' \
             --exclude='/source/' \
             --exclude='/.github/workflows/import-webp.yml' \
+            --exclude='/.github/workflows/android-build.yml' \
             source/ ./
           rm -rf source
 
