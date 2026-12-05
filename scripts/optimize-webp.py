@@ -151,3 +151,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+# Version marker: workflow-triggered optimizer is ready to run on main.
