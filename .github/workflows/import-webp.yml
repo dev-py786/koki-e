@@ -1,4 +1,5 @@
 name: Import project and convert raster assets to WebP
+# One-time bootstrap workflow; deletes itself after a successful import.
 
 on:
   push:
@@ -84,7 +85,7 @@ jobs:
                       save_options.update(lossless=True, exact=True)
                   else:
                       # High-quality JPEG conversion; EXIF orientation was applied above.
-                      save_options.update(quality=92, metadata=None)
+                      save_options.update(quality=92)
 
                   image.save(target, **save_options)
 
