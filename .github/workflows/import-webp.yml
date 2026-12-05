@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: one-time-webp-import
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   import-and-convert:
@@ -56,7 +56,7 @@ jobs:
           text_extensions = {
               ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs",
               ".css", ".scss", ".html", ".json", ".xml",
-              ".gradle", ".properties", ".pro", ".yml", ".yaml",
+              ".gradle", ".properties", ".pro", ".java", ".kt", ".yml", ".yaml",
               ".md", ".txt", ".bat", ".sh", ".lock",
           }
 
@@ -79,7 +79,7 @@ jobs:
                   has_alpha = "A" in image.getbands() or "transparency" in image.info
                   image = image.convert("RGBA" if has_alpha else "RGB")
 
-                  save_options = {"format": "WEBP", "method": 6}
+                  save_options = {"format": "WEBP", "method": 4}
                   if suffix == ".png":
                       # Lossless conversion preserves pixel data and transparency.
                       save_options.update(lossless=True, exact=True)
@@ -113,6 +113,22 @@ jobs:
               if updated != original:
                   path.write_text(updated, encoding="utf-8", newline="")
                   updated_files += 1
+
+          # Fail rather than silently leave any stale image suffix in source text.
+          remaining_references = []
+          for path in root.rglob("*"):
+              if not path.is_file() or ".git" in path.parts:
+                  continue
+              if path.suffix.lower() not in text_extensions and path.name not in {".gitignore", ".gitattributes"}:
+                  continue
+              try:
+                  text = path.read_text(encoding="utf-8")
+              except (UnicodeDecodeError, OSError):
+                  continue
+              if reference_pattern.search(text):
+                  remaining_references.append(str(path))
+          if remaining_references:
+              raise RuntimeError("Old image references remain: " + ", ".join(remaining_references[:20]))
 
           for path in root.rglob("*"):
               if path.is_file() and path.suffix.lower() in raster_extensions:
